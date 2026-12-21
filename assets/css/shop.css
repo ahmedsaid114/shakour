@@ -129,7 +129,7 @@ html[lang="ar"] .field__label{letter-spacing:0;text-transform:none;font-size:12p
 .spin__layer{
   position:absolute;inset:2%;
   background-repeat:no-repeat;background-position:50% 50%;background-size:contain;
-  transform:translateZ(calc(var(--spread,1) * var(--z) * 30px)) scale(var(--s));
+  transform:translateZ(calc(var(--spread,1) * var(--z) * 24px)) scale(var(--s));
   transition:transform 1s var(--ease);
   will-change:transform,filter;
   backface-visibility:visible;

@@ -52,8 +52,10 @@
     var stage = built.stage;
     var layers = built.layers;
 
-    var angle = -16;            // a three-quarter view to start
+    var MIN = -44, MAX = 44;    // keep it a turn, never a fanned deck
+    var angle = -14;            // a three-quarter view to start
     var target = angle;
+    var idleDir = 1;
     var dragging = false;
     var lastX = 0;
     var velocity = 0;
@@ -77,11 +79,15 @@
       raf = null;
       if (!dragging) {
         if (!idleTouched && Math.abs(velocity) < 0.02) {
-          target += 0.16;                       // a slow, quiet turn
+          if (target >= 24) idleDir = -1;
+          else if (target <= -24) idleDir = 1;
+          target += 0.12 * idleDir;             // a slow, quiet sway
         } else {
           target += velocity;
           velocity *= 0.94;
         }
+        if (target > MAX) { target = MAX; velocity = 0; }
+        if (target < MIN) { target = MIN; velocity = 0; }
       }
       angle += (target - angle) * 0.14;
       paint();
@@ -114,6 +120,8 @@
       var dx = x - lastX;
       lastX = x;
       target += dx * 0.55;
+      if (target > MAX) { target = MAX; velocity = 0; }
+      if (target < MIN) { target = MIN; velocity = 0; }
       velocity = dx * 0.10;
       if (e.cancelable && e.touches) e.preventDefault();
       kick();
