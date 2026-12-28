@@ -24,6 +24,13 @@
   var index = 0;
   var visible = nodes.slice();
 
+  /* the chip counts are printed server-side in latin digits; keep the number
+     and re-write it in whatever script the page is reading in */
+  var chipCounts = chips.map(function (c) {
+    var n = c.querySelector('.rail__chip-n');
+    return n ? { node: n, latin: (n.textContent || '').trim() } : null;
+  });
+
   function ar() { return document.documentElement.getAttribute('lang') === 'ar'; }
   function rtl() { return document.documentElement.getAttribute('dir') === 'rtl'; }
 
@@ -47,6 +54,9 @@
       var pct = visible.length > 1 ? (index + 1) / visible.length * 100 : 100;
       progress.style.width = pct.toFixed(2) + '%';
     }
+    chipCounts.forEach(function (c) {
+      if (c) c.node.textContent = ar() ? arDigits(c.latin) : c.latin;
+    });
     fill(animate);
   }
 
@@ -62,7 +72,12 @@
   }
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
-  function arNum(n) { return String(n).translate ? String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }) : String(n); }
+  var AR_DIGITS = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
+  /* any string of latin digits to arabic-indic, comma to the arabic separator */
+  function arDigits(v) {
+    return String(v).replace(/[0-9]/g, function (d) { return AR_DIGITS[+d]; }).replace(/,/g, '\u066C');
+  }
+  function arNum(n) { return arDigits(n); }
 
   function write(p) {
     panel.innerHTML = '';
@@ -79,7 +94,7 @@
 
     var price = el('p', 'rail__price');
     price.appendChild(el('span', 't-en', p.priceEn));
-    price.appendChild(el('span', 't-ar', p.priceAr));
+    price.appendChild(el('span', 't-ar', ar() ? arDigits(p.priceAr) : p.priceAr));
     var note = el('span', 'price-note');
     note.appendChild(el('span', 't-en', 'indicative'));
     note.appendChild(el('span', 't-ar', 'سعر مبدئي'));
