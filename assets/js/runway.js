@@ -31,6 +31,11 @@
 
   function rtl() { return document.documentElement.getAttribute('dir') === 'rtl'; }
   function ar() { return document.documentElement.getAttribute('lang') === 'ar'; }
+  function arDigits(v) {
+    return String(v).replace(/[0-9]/g, function (d) {
+      return '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'[+d];
+    });
+  }
 
   function paint() {
     figures.forEach(function (figure, i) {
@@ -72,7 +77,7 @@
 
       var no = document.createElement('span');
       no.className = 'runway__piece-no';
-      no.textContent = '0' + piece.no;
+      no.textContent = ar() ? arDigits('0' + piece.no) : '0' + piece.no;
 
       var name = document.createElement('a');
       name.className = 'runway__piece-name';

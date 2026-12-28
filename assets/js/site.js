@@ -69,6 +69,7 @@
     if (remember) {
       try { localStorage.setItem('shakour-lang', lang); } catch (e) {}
     }
+    writeYear();
   }
 
   var stored = null;
@@ -209,9 +210,19 @@
   }
 
   /* ---------------- year ---------------- */
-  document.querySelectorAll('[data-year]').forEach(function (el) {
-    el.textContent = new Date().getFullYear();
-  });
+  function arDigits(v) {
+    return String(v).replace(/[0-9]/g, function (d) {
+      return '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'[+d];
+    });
+  }
+  function writeYear() {
+    var ar = root.getAttribute('lang') === 'ar';
+    var y = String(new Date().getFullYear());
+    document.querySelectorAll('[data-year]').forEach(function (el) {
+      el.textContent = ar ? arDigits(y) : y;
+    });
+  }
+  writeYear();
 
   root.classList.remove('no-js');
 })();
