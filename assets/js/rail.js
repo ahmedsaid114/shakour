@@ -61,10 +61,16 @@
     }
   }
 
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function arNum(n) { return String(n).translate ? String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }) : String(n); }
+
   function write(p) {
     panel.innerHTML = '';
 
-    panel.appendChild(el('p', 'rail__dept', (ar() ? p.catAr : p.catEn) + ' — ' + (ar() ? p.counterAr : p.counterEn)));
+    /* the counter reads against whatever the chips are showing, not the whole range */
+    var pos = index + 1, of = visible.length;
+    var counter = ar() ? (arNum(pos) + ' / ' + arNum(of)) : (pad2(pos) + ' / ' + of);
+    panel.appendChild(el('p', 'rail__dept', (ar() ? p.catAr : p.catEn) + ' — ' + counter));
 
     var h = el('h3', 'rail__name');
     h.appendChild(el('span', 't-en', p.nameEn));

@@ -21,7 +21,7 @@
 .rail__stage{
   position:relative;height:clamp(330px,50vh,540px);
   --rod:clamp(20px,3.2vh,38px);
-  --step:clamp(130px,14vw,215px);
+  --step:clamp(150px,16vw,240px);
 }
 .rail__rod{
   position:absolute;inset-inline:3%;top:var(--rod);height:1px;z-index:4;
@@ -44,8 +44,8 @@
   padding:0;border:0;background:none;cursor:pointer;
   transform-origin:50% 0;
   transform:translateX(calc(-50% + var(--offset,0) * var(--step))) scale(calc(1 - var(--abs,0) * .17));
-  opacity:calc(1 - var(--abs,0) * .5);
-  filter:brightness(calc(1 - var(--abs,0) * .4)) blur(calc(var(--abs,0) * 1.3px));
+  opacity:calc(1 - var(--abs,0) * .58);
+  filter:brightness(calc(1 - var(--abs,0) * .5)) blur(calc(var(--abs,0) * 1.3px));
   z-index:calc(10 - var(--abs,0));
   transition:transform .85s var(--ease-out),opacity .7s var(--ease-out),filter .7s var(--ease-out);
 }
@@ -140,3 +140,6 @@ html[lang="ar"] .rail__chip{letter-spacing:0;text-transform:none;font-size:12.5p
 }
 
 .rail__piece.is-hidden{display:none}
+
+.rail__chip-n{color:var(--gold-2);font-variant-numeric:tabular-nums;opacity:.75;margin-inline-start:2px}
+.rail__chip[aria-pressed="true"] .rail__chip-n{opacity:1}
