@@ -1,208 +1,320 @@
-/* SHAKOUR — the rail
-   garments hanging from a gold rod: drag, arrows or a click on a neighbour
-   slides the next one forward, and the details column follows it. */
+/* ============================================================
+   SHAKOUR — the rail
+   Garments hang from a gold rod. Drag along the rod, use the arrows
+   or the keyboard: the piece in front comes forward full size, its
+   neighbours stand behind it, and the details follow.
+   ============================================================ */
 (function () {
   'use strict';
 
-  var root = document.querySelector('[data-rail]');
-  if (!root) return;
-
-  var dataEl = document.querySelector('[data-rail-data]');
-  var pieces = [];
-  try { pieces = dataEl ? JSON.parse(dataEl.textContent) : []; } catch (e) { pieces = []; }
-  if (!pieces.length) return;
-
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var track = root.querySelector('[data-rail-track]');
-  var nodes = [].slice.call(root.querySelectorAll('[data-rail-piece]'));
-  var panel = root.querySelector('[data-rail-panel]');
-  var chips = [].slice.call(root.querySelectorAll('[data-rail-chip]'));
-  var progress = root.querySelector('[data-rail-progress]');
-  var prevBtn = root.querySelector('[data-rail-prev]');
-  var nextBtn = root.querySelector('[data-rail-next]');
-
-  var index = 0;
-  var visible = nodes.slice();
-
-  /* the chip counts are printed server-side in latin digits; keep the number
-     and re-write it in whatever script the page is reading in */
-  var chipCounts = chips.map(function (c) {
-    var n = c.querySelector('.rail__chip-n');
-    return n ? { node: n, latin: (n.textContent || '').trim() } : null;
-  });
+  var DATA = window.SHAKOUR || {};
+  var AR_DIGITS = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
+  var HANGER = '<svg viewBox="0 0 100 40" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M50 6c0-3 6-3 6 1 0 3-3 3.6-6 5"/><path d="M50 12v8"/>' +
+    '<path d="M18 31 50 19l32 12"/><path d="M18 31v5"/><path d="M82 31v5"/></svg>';
+  var CLIP = '<svg viewBox="0 0 40 44" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" aria-hidden="true">' +
+    '<path d="M20 2v8"/><path d="M20 10a5 5 0 0 0-5 5v2h10v-2a5 5 0 0 0-5-5z"/>' +
+    '<rect x="12" y="17" width="16" height="13" rx="1.5"/><path d="M14 30v6M26 30v6"/></svg>';
 
   function ar() { return document.documentElement.getAttribute('lang') === 'ar'; }
   function rtl() { return document.documentElement.getAttribute('dir') === 'rtl'; }
-
-  function el(tag, cls, text) {
+  function arNum(v) { return String(v).replace(/[0-9]/g, function (d) { return AR_DIGITS[+d]; }); }
+  function num(v) { return ar() ? arNum(v) : String(v); }
+  function pad(v) { return (v < 10 ? '0' : '') + v; }
+  function el(tag, cls) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
+    return n;
+  }
+  function bi(cls, en, arText) {
+    var n = el('span', cls);
+    var a = el('span', 't-en'); a.textContent = en; n.appendChild(a);
+    var b = el('span', 't-ar'); b.textContent = arText; n.appendChild(b);
     return n;
   }
 
-  function paint(animate) {
-    visible.forEach(function (node, i) {
-      var offset = i - index;
-      node.style.setProperty('--offset', offset);
-      node.style.setProperty('--abs', Math.abs(offset));
-      node.classList.toggle('is-front', offset === 0);
-      node.setAttribute('aria-hidden', offset === 0 ? 'false' : 'true');
-      node.tabIndex = offset === 0 ? 0 : -1;
-    });
-    if (progress) {
-      var pct = visible.length > 1 ? (index + 1) / visible.length * 100 : 100;
-      progress.style.width = pct.toFixed(2) + '%';
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* which pieces a rail shows */
+  function select(set, root) {
+    var pieces = (DATA.pieces || []).slice();
+    var looks = (DATA.looks || []).slice();
+    if (set === 'looks') return looks;
+    if (set && set.indexOf('related:') === 0) {
+      var bits = set.split(':');
+      var cat = bits[1], slug = bits[2];
+      var same = pieces.filter(function (p) { return p.cat === cat && p.slug !== slug; });
+      var rest = pieces.filter(function (p) { return p.cat !== cat; });
+      return same.concat(rest).slice(0, 14);
     }
-    chipCounts.forEach(function (c) {
-      if (c) c.node.textContent = ar() ? arDigits(c.latin) : c.latin;
-    });
-    fill(animate);
-  }
-
-  function fill(animate) {
-    var p = pieces[visible[index] ? visible[index].getAttribute('data-index') : index];
-    if (!p || !panel) return;
-    if (animate && !reduce) {
-      panel.classList.add('is-swapping');
-      setTimeout(function () { write(p); panel.classList.remove('is-swapping'); }, 170);
-    } else {
-      write(p);
+    if (set === 'selection') {
+      var picks = [0, 4, 9, 13, 16, 20, 25, 28, 30, 34, 38, 42];
+      return picks.map(function (i) { return pieces[i]; }).filter(Boolean);
     }
+    if (set === 'tees' || set === 'hoodies' || set === 'trousers') {
+      return pieces.filter(function (p) { return p.cat === set; });
+    }
+    return pieces;
   }
 
-  function pad2(n) { return (n < 10 ? '0' : '') + n; }
-  var AR_DIGITS = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
-  /* any string of latin digits to arabic-indic, comma to the arabic separator */
-  function arDigits(v) {
-    return String(v).replace(/[0-9]/g, function (d) { return AR_DIGITS[+d]; }).replace(/,/g, '\u066C');
-  }
-  function arNum(n) { return arDigits(n); }
+  function buildRail(root) {
+    var set = root.getAttribute('data-rail') || 'all';
+    var base = root.getAttribute('data-root') || '';
+    var items = select(set, base);
+    if (!items.length) return;
 
-  function write(p) {
-    panel.innerHTML = '';
+    var stage = root.querySelector('[data-rail-stage]');
+    var track = root.querySelector('[data-rail-track]');
+    var panel = root.querySelector('[data-rail-panel]');
+    var countEl = root.querySelector('[data-rail-count]');
+    var progress = root.querySelector('[data-rail-progress]');
+    var prevBtn = root.querySelector('[data-rail-prev]');
+    var nextBtn = root.querySelector('[data-rail-next]');
+    if (!stage || !track) return;
 
-    /* the counter reads against whatever the chips are showing, not the whole range */
-    var pos = index + 1, of = visible.length;
-    var counter = ar() ? (arNum(pos) + ' / ' + arNum(of)) : (pad2(pos) + ' / ' + of);
-    panel.appendChild(el('p', 'rail__dept', (ar() ? p.catAr : p.catEn) + ' — ' + counter));
+    var nodes = [];
+    items.forEach(function (item, i) {
+      var b = el('button', 'rail__piece');
+      b.type = 'button';
+      b.setAttribute('data-i', i);
+      b.setAttribute('aria-label', item.nameEn + ' — ' + item.nameAr);
 
-    var h = el('h3', 'rail__name');
-    h.appendChild(el('span', 't-en', p.nameEn));
-    h.appendChild(el('span', 't-ar', p.nameAr));
-    panel.appendChild(h);
+      var isPrint = item.kind === 'look';
+      if (isPrint) b.classList.add('rail__piece--print');
+      var hanger = el('span', 'rail__hanger');
+      hanger.innerHTML = isPrint ? CLIP : HANGER;
+      b.appendChild(hanger);
 
-    var price = el('p', 'rail__price');
-    price.appendChild(el('span', 't-en', p.priceEn));
-    price.appendChild(el('span', 't-ar', ar() ? arDigits(p.priceAr) : p.priceAr));
-    var note = el('span', 'price-note');
-    note.appendChild(el('span', 't-en', 'indicative'));
-    note.appendChild(el('span', 't-ar', 'سعر مبدئي'));
-    price.appendChild(note);
-    panel.appendChild(price);
+      var fig = el('span', 'rail__figure');
+      var img = document.createElement('img');
+      img.src = base + item.image;
+      img.alt = item.nameEn;
+      img.loading = i < 4 ? 'eager' : 'lazy';
+      img.draggable = false;
+      img.decoding = 'async';
+      fig.appendChild(img);
+      b.appendChild(fig);
 
-    var desc = el('p', 'rail__desc');
-    desc.appendChild(el('span', 't-en', p.descEn));
-    desc.appendChild(el('span', 't-ar', p.descAr));
-    panel.appendChild(desc);
-
-    var sw = el('div', 'rail__swatches');
-    p.colors.forEach(function (c) {
-      var s = el('span', 'rail__swatch');
-      s.style.background = c.hex;
-      s.title = c.en + ' / ' + c.ar;
-      sw.appendChild(s);
+      b.addEventListener('click', function () {
+        if (i === index) {
+          if (item.href) location.href = base + item.href;
+          return;
+        }
+        go(i);
+      });
+      track.appendChild(b);
+      nodes.push(b);
     });
-    panel.appendChild(sw);
 
-    var spec = el('dl', 'rail__spec');
-    [['Fabric', 'القماش', p.fabricEn, p.fabricAr], ['Fit', 'القصة', p.fitEn, p.fitAr]].forEach(function (row) {
-      var d = el('span');
-      var t = el('span', 't-en');
-      t.innerHTML = row[0] + ': <b>' + row[2] + '</b>';
-      var ta = el('span', 't-ar');
-      ta.innerHTML = row[1] + ': <b>' + row[3] + '</b>';
-      d.appendChild(t); d.appendChild(ta);
-      spec.appendChild(d);
-    });
-    panel.appendChild(spec);
+    var index = 0;
 
-    var cta = el('div', 'rail__cta');
-    var off = el('span', 'btn btn--gold is-off');
-    off.setAttribute('aria-disabled', 'true');
-    off.appendChild(el('span', 't-en', 'Ordering not open yet'));
-    off.appendChild(el('span', 't-ar', 'الأوردر لسه مقفول'));
-    cta.appendChild(off);
-    var link = el('a', 'link link--gold');
-    link.href = p.href;
-    link.appendChild(el('span', 't-en', 'Open the piece'));
-    link.appendChild(el('span', 't-ar', 'افتح القطعة'));
-    var arrow = el('span', 'arrow', '→');
-    arrow.setAttribute('aria-hidden', 'true');
-    link.appendChild(arrow);
-    cta.appendChild(link);
-    panel.appendChild(cta);
-  }
+    function step() {
+      var pw = nodes[0] ? nodes[0].offsetWidth : 240;
+      var factor = window.innerWidth <= 900 ? 0.68 : 0.66;
+      return Math.max(80, pw * factor);
+    }
 
-  function go(i) {
-    index = Math.max(0, Math.min(visible.length - 1, i));
-    paint(true);
-  }
-  function step(dir) { go(index + dir); }
-
-  if (prevBtn) prevBtn.addEventListener('click', function () { step(-1); });
-  if (nextBtn) nextBtn.addEventListener('click', function () { step(1); });
-
-  nodes.forEach(function (node) {
-    node.addEventListener('click', function () {
-      if (node.classList.contains('is-front')) {
-        var p = pieces[parseInt(node.getAttribute('data-index'), 10)];
-        if (p && p.href) location.href = p.href;
-        return;
+    function paint(animate) {
+      var s = step();
+      stage.style.setProperty('--step', s + 'px');
+      var max = nodes.length - 1;
+      nodes.forEach(function (node, i) {
+        var x = i - index;
+        var ax = Math.abs(x);
+        var sc = 1 / (1 + 0.38 * ax);
+        var op = Math.max(0, 1 / (1 + 1.5 * ax));
+        node.style.setProperty('--x', x.toFixed(3));
+        node.style.setProperty('--sc', sc.toFixed(3));
+        node.style.setProperty('--op', op.toFixed(3));
+        node.style.setProperty('--z', String(100 - Math.round(ax * 10)));
+        node.classList.toggle('is-front', x === 0);
+        node.setAttribute('aria-current', x === 0 ? 'true' : 'false');
+        node.tabIndex = x === 0 ? 0 : -1;
+      });
+      if (countEl) countEl.textContent = num(pad(index + 1)) + ' / ' + num(nodes.length);
+      if (progress) {
+        var w = 100 / nodes.length;
+        progress.style.width = w + '%';
+        progress.style.insetInlineStart = (index * w) + '%';
       }
-      var pos = visible.indexOf(node);
-      if (pos > -1) go(pos);
+      if (prevBtn) prevBtn.disabled = index === 0;
+      if (nextBtn) nextBtn.disabled = index === max;
+      write(items[index], animate);
+    }
+
+    function write(item, animate) {
+      if (!panel || !item) return;
+      var paintPanel = function () {
+        panel.innerHTML = '';
+        if (item.kind === 'look') {
+          panel.appendChild(bi('rail__cat', 'Full look', 'لوك كامل'));
+          var h = el('h3', 'rail__name');
+          h.appendChild(bi('', item.nameEn, item.nameAr));
+          panel.appendChild(h);
+          if (item.noteEn) panel.appendChild(bi('rail__desc', item.noteEn, item.noteAr));
+          var list = el('ul', 'pieces');
+          (item.pieces || []).forEach(function (p) {
+            var li = el('li');
+            var a = document.createElement('a');
+            a.href = base + p.href;
+            a.appendChild(bi('pieces__name', p.nameEn, p.nameAr));
+            li.appendChild(a);
+            list.appendChild(li);
+          });
+          panel.appendChild(list);
+          var cta = el('div', 'rail__cta');
+          var open = document.createElement('a');
+          open.className = 'link link--gold';
+          open.href = base + item.href;
+          open.appendChild(bi('', 'Open the look', 'افتح اللوك'));
+          var arr = el('span', 'arrow'); arr.textContent = '→';
+          open.appendChild(arr);
+          cta.appendChild(open);
+          panel.appendChild(cta);
+          return;
+        }
+        panel.appendChild(bi('rail__cat', item.catEn, item.catAr));
+        var name = el('h3', 'rail__name');
+        name.appendChild(bi('', item.nameEn, item.nameAr));
+        panel.appendChild(name);
+        panel.appendChild(bi('rail__desc', item.descEn, item.descAr));
+
+        var spec = el('div', 'rail__spec');
+        [['Fabric', 'القماش', item.fabricEn, item.fabricAr], ['Fit', 'القصة', item.fitEn, item.fitAr]].forEach(function (row) {
+          var line = el('span');
+          var e = el('span', 't-en');
+          e.innerHTML = row[0] + ': <b></b>';
+          e.querySelector('b').textContent = row[2];
+          var a2 = el('span', 't-ar');
+          a2.innerHTML = row[1] + ': <b></b>';
+          a2.querySelector('b').textContent = row[3];
+          line.appendChild(e); line.appendChild(a2);
+          spec.appendChild(line);
+        });
+        panel.appendChild(spec);
+
+        if (item.colors && item.colors.length) {
+          var colours = el('div', 'rail__colors');
+          item.colors.forEach(function (c) {
+            var d = el('span', 'rail__dot');
+            d.style.background = c.hex;
+            d.title = c.en + ' / ' + c.ar;
+            colours.appendChild(d);
+            colours.appendChild(bi('rail__color-name', c.en, c.ar));
+          });
+          panel.appendChild(colours);
+        }
+
+        var cta2 = el('div', 'rail__cta');
+        var off = el('span', 'btn btn--gold is-off');
+        off.setAttribute('aria-disabled', 'true');
+        off.appendChild(bi('', 'Ordering not open yet', 'الأوردر لسه مقفول'));
+        cta2.appendChild(off);
+        var link = document.createElement('a');
+        link.className = 'link link--gold';
+        link.href = base + item.href;
+        link.appendChild(bi('', 'Open the piece', 'افتح القطعة'));
+        var ar2 = el('span', 'arrow'); ar2.textContent = '→';
+        link.appendChild(ar2);
+        cta2.appendChild(link);
+        panel.appendChild(cta2);
+      };
+
+      if (animate && !reduce) {
+        panel.classList.add('is-swapping');
+        setTimeout(function () { paintPanel(); panel.classList.remove('is-swapping'); }, 140);
+      } else {
+        paintPanel();
+      }
+    }
+
+    function go(i, animate) {
+      index = Math.max(0, Math.min(nodes.length - 1, i));
+      paint(animate !== false);
+    }
+
+    if (prevBtn) prevBtn.addEventListener('click', function () { go(index - 1); });
+    if (nextBtn) nextBtn.addEventListener('click', function () { go(index + 1); });
+
+    /* drag along the rod */
+    var startX = null, startIndex = 0, moved = 0;
+    stage.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    stage.addEventListener('pointerdown', function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      startX = e.clientX; startIndex = index; moved = 0;
+      stage.classList.add('is-dragging');
+      root.classList.add('is-dragging');
+      if (stage.setPointerCapture) { try { stage.setPointerCapture(e.pointerId); } catch (err) {} }
     });
-  });
-
-  chips.forEach(function (chip) {
-    chip.addEventListener('click', function () {
-      var cat = chip.getAttribute('data-rail-chip');
-      chips.forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
-      visible = nodes.filter(function (n) { return cat === 'all' || n.getAttribute('data-cat') === cat; });
-      nodes.forEach(function (n) { n.classList.toggle('is-hidden', visible.indexOf(n) === -1); });
-      index = 0;
-      paint(true);
+    stage.addEventListener('pointermove', function (e) {
+      if (startX === null) return;
+      var dx = e.clientX - startX;
+      moved = Math.abs(dx);
+      var s = step();
+      var raw = startIndex - dx / s;
+      var max = nodes.length - 1;
+      raw = Math.max(-0.6, Math.min(max + 0.6, raw));
+      index = raw;
+      var live = Math.round(raw);
+      nodes.forEach(function (node, i) {
+        var x = i - raw;
+        var ax = Math.abs(x);
+        node.style.setProperty('--x', x.toFixed(3));
+        node.style.setProperty('--sc', (1 / (1 + 0.38 * ax)).toFixed(3));
+        node.style.setProperty('--op', Math.max(0, 1 / (1 + 1.5 * ax)).toFixed(3));
+        node.style.setProperty('--z', String(100 - Math.round(ax * 10)));
+        node.classList.toggle('is-front', Math.abs(x) < 0.5);
+      });
+      void live;
     });
-  });
+    function endDrag() {
+      if (startX === null) return;
+      stage.classList.remove('is-dragging');
+      root.classList.remove('is-dragging');
+      var target = Math.round(index);
+      startX = null;
+      go(target);
+    }
+    stage.addEventListener('pointerup', endDrag);
+    stage.addEventListener('pointercancel', endDrag);
+    stage.addEventListener('pointerleave', function () { if (startX !== null) endDrag(); });
 
-  /* drag / swipe along the rail */
-  var startX = null, moved = 0;
-  root.addEventListener('pointerdown', function (e) {
-    if (e.target.closest('button[data-rail-chip]') || e.target.closest('[data-rail-panel]')) return;
-    startX = e.clientX; moved = 0;
-    root.classList.add('is-grabbing');
-  });
-  root.addEventListener('pointermove', function (e) { if (startX !== null) moved = e.clientX - startX; });
-  root.addEventListener('pointerup', function () {
-    if (startX === null) return;
-    var dir = rtl() ? -1 : 1;
-    if (Math.abs(moved) > 40) step(moved * dir < 0 ? 1 : -1);
-    startX = null;
-    root.classList.remove('is-grabbing');
-  });
-  root.addEventListener('pointercancel', function () { startX = null; root.classList.remove('is-grabbing'); });
+    /* horizontal wheel / trackpad */
+    stage.addEventListener('wheel', function (e) {
+      var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;
+      if (!d) return;
+      e.preventDefault();
+      if (wheelLock) return;
+      wheelLock = true;
+      go(index + (d * (rtl() ? -1 : 1) > 0 ? 1 : -1));
+      setTimeout(function () { wheelLock = false; }, 260);
+    }, { passive: false });
+    var wheelLock = false;
 
-  root.addEventListener('keydown', function (e) {
-    var dir = rtl() ? -1 : 1;
-    if (e.key === 'ArrowRight') { step(dir); e.preventDefault(); }
-    if (e.key === 'ArrowLeft') { step(-dir); e.preventDefault(); }
-  });
-  root.setAttribute('tabindex', '0');
+    /* keyboard */
+    root.addEventListener('keydown', function (e) {
+      var dir = rtl() ? -1 : 1;
+      if (e.key === 'ArrowRight') { go(index + dir); e.preventDefault(); }
+      if (e.key === 'ArrowLeft') { go(index - dir); e.preventDefault(); }
+    });
 
-  document.querySelectorAll('[data-lang-switch]').forEach(function (btn) {
-    btn.addEventListener('click', function () { setTimeout(function () { paint(false); }, 0); });
-  });
+    /* language switch redraws the column */
+    document.querySelectorAll('[data-lang-switch]').forEach(function (btn) {
+      btn.addEventListener('click', function () { setTimeout(function () { paint(false); }, 0); });
+    });
 
-  paint(false);
+    window.addEventListener('resize', function () { paint(false); });
+
+    paint(false);
+  }
+
+  function init() {
+    document.querySelectorAll('[data-rail]').forEach(buildRail);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();
