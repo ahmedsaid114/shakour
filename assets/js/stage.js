@@ -21,6 +21,7 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(setMast);
 
   var root = document.querySelector('[data-stage]');
+  var CUT = (root && root.getAttribute('data-cutouts')) || '/assets/img/cutouts/';
   if (!root || !PIECES.length) return;
 
   var rack = root.querySelector('[data-stage-rack]');
@@ -28,7 +29,7 @@
   var prevBtn = root.querySelector('[data-stage-prev]');
   var nextBtn = root.querySelector('[data-stage-next]');
 
-  var VISIBLE = 7;              // pieces kept in the ring
+  var VISIBLE = 5;              // pieces kept in the ring
   var STEP_MS = 2300;           // one piece every 2.3s, the reel's pace
   var EASE_MS = 900;            // how long each turn takes
   var AUTO_AFTER = 6000;        // the rack rests this long after a touch
@@ -45,7 +46,7 @@
   function pad(v) { return (v < 10 ? '0' : '') + v; }
   function mod(n, m) { return ((n % m) + m) % m; }
   function ease(t) { return 1 - Math.pow(1 - t, 3); }
-  function spacing() { return Math.max(96, Math.min(240, rack.clientWidth / 5.6)); }
+  function spacing() { return Math.max(120, Math.min(250, rack.clientWidth / 5.7)); }
 
   function build() {
     rack.innerHTML = '';
@@ -92,8 +93,8 @@
         n.piece = piece;
         /* the rack shows the garment itself, whole, as the reel does; the worn
            photograph is a torso crop, so it belongs in the focused view only */
-        var flat = piece.still.replace(/\.jpg$/, '-flat.jpg');
-        n.img.onerror = function () { n.img.onerror = null; n.img.src = piece.still; };
+        var flat = CUT + piece.slug + '.png';
+        n.img.onerror = function () { n.img.onerror = null; n.img.src = piece.still.replace(/\.jpg$/, '-flat.jpg'); };
         n.img.src = flat;
         n.img.alt = piece.nameEn;
         n.name.textContent = ar() ? piece.nameAr : piece.nameEn;
@@ -111,7 +112,7 @@
       var x = (i - pos) * rtl;
       var ax = Math.abs(x);
       var sc = 1 / (1 + 0.12 * ax * ax);
-      var op = Math.max(0.18, 1 - 0.22 * ax);
+      var op = Math.max(0.42, 1 - 0.13 * ax);
       n.el.style.transform = 'translate3d(calc(' + (x * sp).toFixed(2) + 'px - 50%),0,0) scale(' + sc.toFixed(3) + ')';
       n.el.style.opacity = op.toFixed(3);
       n.el.style.zIndex = String(200 - Math.round(ax * 20));
