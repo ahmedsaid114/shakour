@@ -225,6 +225,6 @@ html.is-locked{overflow:hidden}
 .focus__turn[data-ready]{display:block}
 .focus__turn.is-back{transform:rotateY(180deg)}
 .focus__layer{position:absolute;inset:0;background-size:contain;background-repeat:no-repeat;background-position:50% 50%;transform:translateZ(calc(var(--z) * 14px));backface-visibility:visible}
-.focus__sides{display:flex;gap:var(--s1);justify-content:center}
+.focus__sides{position:absolute;inset-block-start:10px;inset-inline-end:10px;z-index:3;display:flex;gap:var(--s1);justify-content:center;background:rgba(5,5,5,.72);padding:4px;border:1px solid var(--line)}
 .focus__sides .chip{font-size:.8rem;padding:6px 12px;min-width:0;display:inline-flex;gap:.4em}
 .focus__turnNote{font-size:.78rem;color:var(--muted-2);max-width:42ch;text-align:center}
