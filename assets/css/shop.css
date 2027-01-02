@@ -48,6 +48,10 @@ html[dir="rtl"] .dept__row:nth-child(even) .dept__media{order:0}
 .filter[aria-pressed="true"]{color:var(--ivory);text-decoration:underline;text-underline-offset:6px}
 .filters__looks{margin-inline-start:auto;color:var(--gold)}
 .filters__count{font-size:.88rem;color:var(--muted-2)}
+.filters__colours{display:flex;align-items:center;gap:var(--s3);flex-basis:100%}
+.filters__label{font-size:.88rem;color:var(--muted-2)}
+.filters .chips{gap:var(--s2)}
+.filters .swatch{width:24px;height:24px}
 
 /* ---------- looks ---------- */
 .look{

@@ -35,9 +35,26 @@
 
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /* the shop's filter bar narrows the rail without touching its behaviour */
+  function activeFilter() {
+    return window.SHAKOUR_FILTERS || { cat: 'all', colour: '' };
+  }
+  function passes(p) {
+    var f = activeFilter();
+    if (f.cat && f.cat !== 'all' && p.cat !== f.cat) return false;
+    if (f.colour) {
+      var want = String(f.colour).toLowerCase();
+      var hit = (p.colors || []).some(function (c) {
+        return String(c.en || '').toLowerCase() === want || String(c.hex || '').toLowerCase() === want;
+      });
+      if (!hit) return false;
+    }
+    return true;
+  }
+
   /* which pieces a rail shows */
   function select(set, root) {
-    var pieces = (DATA.pieces || []).slice();
+    var pieces = (DATA.pieces || []).filter(passes);
     var looks = (DATA.looks || []).slice();
     if (set === 'looks') return looks;
     if (set && set.indexOf('related:') === 0) {
@@ -60,8 +77,7 @@
   function buildRail(root) {
     var set = root.getAttribute('data-rail') || 'all';
     var base = root.getAttribute('data-root') || '';
-    var items = select(set, base);
-    if (!items.length) return;
+    var items = [];
 
     var stage = root.querySelector('[data-rail-stage]');
     var track = root.querySelector('[data-rail-track]');
@@ -73,7 +89,20 @@
     if (!stage || !track) return;
 
     var nodes = [];
-    items.forEach(function (item, i) {
+    var index = 0;
+
+    function build() {
+      items = select(set, base);
+      nodes.length = 0;
+      track.innerHTML = '';
+      if (panel) panel.innerHTML = '';
+      index = 0;
+      if (!items.length) {
+        if (countEl) countEl.textContent = '0 / 0';
+        if (progress) progress.style.width = '0%';
+        return;
+      }
+      items.forEach(function (item, i) {
       var b = el('button', 'rail__piece');
       b.type = 'button';
       b.setAttribute('data-i', i);
@@ -104,9 +133,10 @@
       });
       track.appendChild(b);
       nodes.push(b);
-    });
+      });
+    }
 
-    var index = 0;
+    build();
 
     function step() {
       var pw = nodes[0] ? nodes[0].offsetWidth : 240;
@@ -115,6 +145,7 @@
     }
 
     function paint(animate) {
+      if (!nodes.length) return;
       var s = step();
       stage.style.setProperty('--step', s + 'px');
       var max = nodes.length - 1;
@@ -305,6 +336,10 @@
     });
 
     window.addEventListener('resize', function () { paint(false); });
+
+    /* the filter bar asks every rail on the page to redraw */
+    root.__railRender = function () { build(); paint(false); };
+    document.addEventListener('shakour:filter', root.__railRender);
 
     paint(false);
   }

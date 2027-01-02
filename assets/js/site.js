@@ -89,42 +89,70 @@
     if (e.key === 'Escape') setMenu(false);
   });
 
-  /* ---------------- shop grid filter ---------------- */
+  /* ---------------- shop filters: type and colour ---------------- */
   var grid = document.querySelector('[data-grid]');
   var filters = [].slice.call(document.querySelectorAll('[data-filter]'));
-  if (grid && filters.length) {
+  var swatches = [].slice.call(document.querySelectorAll('[data-colour]'));
+  if (grid && (filters.length || swatches.length)) {
     var cards = [].slice.call(grid.querySelectorAll('[data-card]'));
     var countEl = document.querySelector('[data-count]');
+    var state = { cat: 'all', colour: '' };
+    window.SHAKOUR_FILTERS = state;
 
-    function apply(cat) {
+    function paintCount(shown) {
+      if (!countEl) return;
+      var en = countEl.querySelector('.t-en'), arEl = countEl.querySelector('.t-ar');
+      if (en) en.textContent = shown + (shown === 1 ? ' piece' : ' pieces');
+      if (arEl) arEl.textContent = toAr(shown) + ' قطعة';
+    }
+
+    function apply(push) {
       filters.forEach(function (b) {
-        b.setAttribute('aria-pressed', b.getAttribute('data-filter') === cat ? 'true' : 'false');
+        b.setAttribute('aria-pressed', b.getAttribute('data-filter') === state.cat ? 'true' : 'false');
       });
+      swatches.forEach(function (b) {
+        b.setAttribute('aria-pressed', b.getAttribute('data-colour') === state.colour ? 'true' : 'false');
+      });
+
       var shown = 0;
       cards.forEach(function (c) {
-        var match = cat === 'all' || c.getAttribute('data-cat') === cat;
+        var okCat = state.cat === 'all' || c.getAttribute('data-cat') === state.cat;
+        var colours = (c.getAttribute('data-colours') || '').toLowerCase().split('|');
+        var okColour = !state.colour || colours.indexOf(state.colour.toLowerCase()) !== -1;
+        var match = okCat && okColour;
         c.classList.toggle('is-hidden', !match);
         if (match) shown++;
       });
-      if (countEl) {
-        var en = countEl.querySelector('.t-en'), arEl = countEl.querySelector('.t-ar');
-        if (en) en.textContent = shown + (shown === 1 ? ' piece' : ' pieces');
-        if (arEl) arEl.textContent = toAr(shown) + ' قطعة';
-      }
-      if (history.replaceState) {
-        var base = location.pathname + location.search;
-        history.replaceState(null, '', cat === 'all' ? base : base + '#' + cat);
+
+      paintCount(shown);
+      document.dispatchEvent(new CustomEvent('shakour:filter'));
+
+      if (push !== false && history.replaceState) {
+        var hash = state.cat === 'all' ? '' : '#' + state.cat;
+        history.replaceState(null, '', location.pathname + location.search + hash);
       }
     }
 
     filters.forEach(function (b) {
-      b.addEventListener('click', function () { apply(b.getAttribute('data-filter')); });
+      b.addEventListener('click', function () {
+        state.cat = b.getAttribute('data-filter');
+        apply();
+      });
+    });
+
+    swatches.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var value = b.getAttribute('data-colour');
+        state.colour = state.colour === value ? '' : value;
+        apply();
+      });
     });
 
     var hash = (location.hash || '').replace('#', '');
     if (hash && hash !== 'all' && filters.some(function (b) { return b.getAttribute('data-filter') === hash; })) {
-      apply(hash);
+      state.cat = hash;
     }
+    apply(false);
   }
 
   /* ---------------- year ---------------- */
