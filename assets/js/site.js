@@ -1,5 +1,21 @@
 /* SHAKOUR — site behaviour
    language switch · bar · menu · grid filter · year */
+/* ---- the round loader: it stays until the page is in, and never less
+   than a beat, so it reads as a loader rather than a flash ---- */
+(function () {
+  var MIN_MS = 450, started = (window.performance && performance.now) ? performance.now() : 0;
+  var cleared = false;
+  function clear() {
+    if (cleared) return;
+    cleared = true;
+    var left = Math.max(0, MIN_MS - ((window.performance && performance.now) ? performance.now() : MIN_MS));
+    setTimeout(function () { document.documentElement.classList.remove('is-loading'); }, left);
+  }
+  if (document.readyState === 'complete') clear();
+  else window.addEventListener('load', clear);
+  setTimeout(clear, 4000);
+})();
+
 (function () {
   'use strict';
 
@@ -96,7 +112,13 @@
   if (grid && (filters.length || swatches.length)) {
     var cards = [].slice.call(grid.querySelectorAll('[data-card]'));
     var countEl = document.querySelector('[data-count]');
-    var state = { cat: 'all', colour: '' };
+    var state = { cat: 'all', colour: '', page: 1, all: false };
+    var PAGE_SIZE = 10;
+    var pager = document.querySelector('[data-pager]');
+    var pInfo = document.querySelector('[data-page-info]');
+    var pPrev = document.querySelector('[data-page-prev]');
+    var pNext = document.querySelector('[data-page-next]');
+    var pAll = document.querySelector('[data-page-all]');
     window.SHAKOUR_FILTERS = state;
 
     function paintCount(shown) {
@@ -114,17 +136,40 @@
         b.setAttribute('aria-pressed', b.getAttribute('data-colour') === state.colour ? 'true' : 'false');
       });
 
-      var shown = 0;
-      cards.forEach(function (c) {
+      var matched = cards.filter(function (c) {
         var okCat = state.cat === 'all' || c.getAttribute('data-cat') === state.cat;
         var colours = (c.getAttribute('data-colours') || '').toLowerCase().split('|');
         var okColour = !state.colour || colours.indexOf(state.colour.toLowerCase()) !== -1;
-        var match = okCat && okColour;
-        c.classList.toggle('is-hidden', !match);
-        if (match) shown++;
+        return okCat && okColour;
       });
 
-      paintCount(shown);
+      var total = matched.length;
+      var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.page > pages) state.page = pages;
+      if (state.page < 1) state.page = 1;
+      var start = state.all ? 0 : (state.page - 1) * PAGE_SIZE;
+      var end = state.all ? total : Math.min(total, start + PAGE_SIZE);
+
+      cards.forEach(function (c) {
+        var at = matched.indexOf(c);
+        c.classList.toggle('is-hidden', at === -1 || at < start || at >= end);
+      });
+
+      if (pager) {
+        var from = total ? start + 1 : 0;
+        if (pInfo) pInfo.textContent = state.all ? (total ? '1\u2013' + total + ' / ' + total : '0 / 0')
+                                                 : (from + '\u2013' + end + ' / ' + total);
+        if (pPrev) pPrev.disabled = state.all || state.page <= 1;
+        if (pNext) pNext.disabled = state.all || state.page >= pages;
+        if (pAll) {
+          pAll.setAttribute('aria-pressed', state.all ? 'true' : 'false');
+          var en = pAll.querySelector('.t-en'), arEl = pAll.querySelector('.t-ar');
+          if (en) en.textContent = state.all ? 'Show pages' : 'Show all';
+          if (arEl) arEl.textContent = state.all ? 'رجّع الصفحات' : 'اعرض الكل';
+        }
+      }
+
+      paintCount(total);
       document.dispatchEvent(new CustomEvent('shakour:filter'));
 
       if (push !== false && history.replaceState) {
@@ -136,14 +181,20 @@
     filters.forEach(function (b) {
       b.addEventListener('click', function () {
         state.cat = b.getAttribute('data-filter');
+        state.page = 1;
         apply();
       });
     });
+
+    if (pPrev) pPrev.addEventListener('click', function () { if (state.page > 1) { state.page--; apply(); } });
+    if (pNext) pNext.addEventListener('click', function () { state.page++; apply(); });
+    if (pAll) pAll.addEventListener('click', function () { state.all = !state.all; state.page = 1; apply(); });
 
     swatches.forEach(function (b) {
       b.addEventListener('click', function () {
         var value = b.getAttribute('data-colour');
         state.colour = state.colour === value ? '' : value;
+        state.page = 1;
         apply();
       });
     });
